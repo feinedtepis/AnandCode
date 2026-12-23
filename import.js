@@ -43,16 +43,19 @@ async function importCompany(company, rows) {
             // 2. Insert problem and retrieve its ID
             const problemResult = await client.query(`
                 INSERT INTO problems
-                    (title, difficulty, link, acceptance_rate)
-                VALUES ($1, $2, $3, $4)
+                    (title, difficulty, link, acceptance_rate, topics)
+                VALUES ($1, $2, $3, $4, $5)
                 ON CONFLICT (link)
-                DO UPDATE SET title = EXCLUDED.title
+                DO UPDATE SET
+                    title = EXCLUDED.title,
+                    topics = EXCLUDED.topics
                 RETURNING id
             `, [
                 row.Title,
                 row.Difficulty.toUpperCase(),
                 row.Link.trim(),
-                row['Acceptance Rate'] || null
+                row['Acceptance Rate'] || null,
+                row.Topics || null
             ]);
 
             const problemId = problemResult.rows[0].id;
@@ -92,8 +95,7 @@ async function main() {
             withFileTypes: true
         })
         .filter(item => item.isDirectory())
-        .map(item => item.name)
-        .filter(name => name.toLowerCase() !== 'google');
+        .map(item => item.name);
 
         for (const company of companies) {
             const folder = path.join(datasetPath, company);
