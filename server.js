@@ -1,8 +1,10 @@
 const express = require('express');
 const executeCpp = require('./executor');
+const path = require('path');
 const pool = require('./db');
 const app=express();
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 app.post('/execute', async (req, res)=>{
     try{
         const {code, input}=req.body;
@@ -28,19 +30,75 @@ app.post('/execute', async (req, res)=>{
         });
     }
 })
+app.get('/companies', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT c.id, c.name,
+                   COUNT(DISTINCT p.id)::int AS question_count
+            FROM companies c
+            JOIN problem_company pc
+                ON c.id = pc.company_id
+            JOIN problems p
+                ON pc.problem_id = p.id
+            WHERE p.description IS NOT NULL
+                AND TRIM(p.description) <> ''
+            GROUP BY c.id, c.name
+            ORDER BY question_count DESC
+        `);
+
+        res.status(200).json(result.rows);
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            error: 'Failed to retrieve companies'
+        });
+    }
+});
 app.get('/problems', async (req, res) => {
     try {
-        const search = req.query.search || '';
+        const { search, company } = req.query;
 
-        const result = await pool.query(`
-            SELECT id, title, difficulty, topics, link
-            FROM problems
-            WHERE title ILIKE $1
-            ORDER BY title
+        const conditions = [
+            'p.description IS NOT NULL',
+            "TRIM(p.description) <> ''"
+        ];
+
+        const values = [];
+
+        if (search) {
+            values.push(`%${search}%`);
+            conditions.push(`p.title ILIKE $${values.length}`);
+        }
+
+        if (company) {
+            values.push(company);
+
+            conditions.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM problem_company pc
+                    JOIN companies c
+                        ON pc.company_id = c.id
+                    WHERE pc.problem_id = p.id
+                    AND c.name ILIKE $${values.length}
+                )
+            `);
+        }
+
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+
+        const query = `
+            SELECT p.id, p.title, p.difficulty, p.topics, p.link
+            FROM problems p
+            ${whereClause}
+            ORDER BY p.title
             LIMIT 20
-        `, [`%${search}%`]);
+        `;
 
-        res.json(result.rows);
+        const result = await pool.query(query, values);
+
+        res.status(200).json(result.rows);
 
     } catch (err) {
         console.error(err);
@@ -64,6 +122,8 @@ app.get('/problems/:id', async (req, res) => {
                    topics, acceptance_rate, link
             FROM problems
             WHERE id = $1
+                AND description IS NOT NULL
+                AND TRIM(description) <> ''
         `, [id]);
 
         if (result.rows.length === 0) {
@@ -72,7 +132,7 @@ app.get('/problems/:id', async (req, res) => {
             });
         }
 
-        res.json(result.rows[0]);
+        res.status(200).json(result.rows[0]);
 
     } catch (err) {
         console.error(err);
