@@ -1,8 +1,10 @@
 const express = require('express');
 const executeCpp = require('./executor');
 const path = require('path');
+const judgeCode = require('./judge');
 const pool = require('./db');
-const app=express();
+
+const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.post('/execute', async (req, res)=>{
@@ -59,6 +61,7 @@ app.get('/problems', async (req, res) => {
     try {
         const { search, company } = req.query;
 
+<<<<<<< HEAD
         const conditions = [
             'p.description IS NOT NULL',
             "TRIM(p.description) <> ''"
@@ -93,6 +96,13 @@ app.get('/problems', async (req, res) => {
             FROM problems p
             ${whereClause}
             ORDER BY p.title
+=======
+        const result = await pool.query(`
+            SELECT id, title, difficulty, topics, link, judge_ready
+            FROM problems
+            WHERE title ILIKE $1
+            ORDER BY title
+>>>>>>> 5343a2bf29bd8dff3c5f24ff948f0bbdfb361d73
             LIMIT 20
         `;
 
@@ -119,7 +129,8 @@ app.get('/problems/:id', async (req, res) => {
 
         const result = await pool.query(`
             SELECT id, title, difficulty, description,
-                   topics, acceptance_rate, link
+                   topics, acceptance_rate, link, input_format, output_format,
+                   constraints, judge_ready
             FROM problems
             WHERE id = $1
                 AND description IS NOT NULL
@@ -138,6 +149,29 @@ app.get('/problems/:id', async (req, res) => {
         console.error(err);
         res.status(500).json({
             error: 'Failed to retrieve problem'
+        });
+    }
+});
+app.post('/submit', async (req, res) => {
+    try {
+        const { problemId, code } = req.body;
+
+        if (!Number.isInteger(problemId) || problemId <= 0 ||
+            problemId > 2147483647 ||
+            typeof code !== 'string' || !code.trim()) {
+
+            return res.status(400).json({
+                error: 'Valid problem ID and source code are required'
+            });
+        }
+
+        const result = await judgeCode(problemId, code);
+        res.json(result);
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            error: 'Submission failed'
         });
     }
 });

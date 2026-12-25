@@ -1,0 +1,13 @@
+ALTER TABLE problems ADD COLUMN IF NOT EXISTS input_format TEXT;
+ALTER TABLE problems ADD COLUMN IF NOT EXISTS output_format TEXT;
+ALTER TABLE problems ADD COLUMN IF NOT EXISTS constraints TEXT;
+ALTER TABLE problems ADD COLUMN IF NOT EXISTS checker_type TEXT;
+ALTER TABLE problems ADD COLUMN IF NOT EXISTS judge_ready BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS test_cases (
+    id SERIAL PRIMARY KEY,
+    problem_id INTEGER NOT NULL REFERENCES problems(id),
+    input TEXT NOT NULL,
+    expected_output TEXT NOT NULL,
+    is_hidden BOOLEAN NOT NULL DEFAULT TRUE
+);
