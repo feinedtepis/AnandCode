@@ -4,13 +4,11 @@ A company-wise coding practice platform built using Node.js, Express, PostgreSQL
 
 ## Prerequisites
 
-Make sure you have the following installed:
-
 - Git
-- Node.js
+- Node.js and npm
 - PostgreSQL
 - Python
-- GCC/G++ (added to PATH)
+- GCC/G++ (available on PATH)
 
 ## Local Setup
 
@@ -36,29 +34,28 @@ DB_PORT=5432
 DB_NAME=anandcode
 ```
 
-Change the credentials and port according to your PostgreSQL installation.
+Update the credentials according to your PostgreSQL configuration.
 
-### 3. Initialize the database
+### 3. Set up the database
 
-Run the initial schema:
+Execute the SQL files in the following order:
 
 ```bash
-psql -U postgres -h localhost -p 5432 -d anandcode -f migrations/schema.sql
+psql -U postgres -d anandcode -f migrations/schema.sql
+psql -U postgres -d anandcode -f migrations/add_description.sql
 ```
 
-Alternatively, execute the SQL file using pgAdmin.
-
-For existing databases, apply any pending SQL migrations from the `migrations/` folder.
+Alternatively, execute both files in the same order using the pgAdmin Query Tool.
 
 ### 4. Import company-wise problems
 
-Download the dataset:
+Download the company-wise problem dataset:
 
 ```bash
 git clone https://github.com/liquidslr/leetcode-company-wise-problems.git dataset
 ```
 
-Import it into PostgreSQL:
+Import the dataset into PostgreSQL:
 
 ```bash
 node import.js
@@ -66,20 +63,23 @@ node import.js
 
 ### 5. Import problem descriptions
 
-For authorized local dataset use, install the Python dependency:
+Install the required Python dependency:
 
 ```bash
 python -m pip install datasets
 ```
 
-Download the dataset and import the descriptions:
+Download the solutions dataset for authorized local use:
 
 ```bash
 python download_dataset.py
-node import_descriptions.js
 ```
 
-Ensure the description column exists before importing. If necessary, execute `migrations/add_description.sql`.
+Import the problem descriptions into PostgreSQL:
+
+```bash
+node import_description.js
+```
 
 ### 6. Start the server
 
@@ -87,10 +87,10 @@ Ensure the description column exists before importing. If necessary, execute `mi
 node server.js
 ```
 
-The backend is available at:
+The backend runs at:
 
-```text
-http://localhost:3000
+```
+http://127.0.0.1:3000
 ```
 
 ## API Endpoints
@@ -99,32 +99,40 @@ http://localhost:3000
 |---|---|---|
 | GET | `/problems` | Retrieve problems |
 | GET | `/problems?search=coin` | Search problems by title |
-| GET | `/problems/:id` | Retrieve a specific problem and its description |
-| POST | `/execute` | Execute C++ code |
-
-### Code Execution Example
-
-Send a POST request to `/execute` with the following JSON body:
-
-```json
-{
-    "code": "#include <iostream>\nint main() { std::cout << 10 + 20; }",
-    "input": ""
-}
-```
-
-The executor is currently intended for trusted local code only.
+| GET | `/problems/:id` | Retrieve problem details |
+| POST | `/execute` | Compile and execute C++ code |
 
 ## Testing
 
+Verify database contents:
+
 ```bash
 node test.js
-node test-executor.js
+```
+
+Test the C++ executor:
+
+```bash
+node test-exec.js
+```
+
+Test the API using curl:
+
+```bash
+curl http://127.0.0.1:3000/problems
+```
+
+```bash
+curl "http://127.0.0.1:3000/problems?search=coin"
+```
+
+```bash
+curl http://127.0.0.1:3000/problems/1
 ```
 
 ## Contributing
 
-Pull the latest changes before starting work:
+Pull the latest changes and create a feature branch:
 
 ```bash
 git switch main
@@ -132,9 +140,11 @@ git pull origin main
 git switch -c feature/your-feature
 ```
 
-Implement your changes, commit them and open a pull request.
+Commit your changes and open a pull request.
 
-Keep database changes inside the `migrations/` directory. Do not commit `.env`, downloaded datasets or `node_modules/`.
+- Keep database migrations inside `migrations/`.
+- Do not commit `.env`, `node_modules/` or downloaded datasets.
+- The execution engine is intended for trusted local code only. Do not expose it publicly without proper sandboxing and resource isolation.
 
 ## Contributors
 
