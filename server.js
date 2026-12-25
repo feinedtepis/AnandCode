@@ -101,7 +101,7 @@ app.get('/problems', async (req, res) => {
 
         const query = `
             SELECT p.id, p.title, p.difficulty,
-                   p.topics, p.link, p.judge_ready
+                   p.topics, p.link, p.judge_ready, p.judge_quality
             FROM problems p
             ${whereClause}
             ORDER BY p.title
@@ -133,9 +133,8 @@ app.get('/problems/:id', async (req, res) => {
 
         const result = await pool.query(`
             SELECT id, title, difficulty, description,
-                   topics, acceptance_rate, link,
-                   input_format, output_format,
-                   constraints, judge_ready
+                   topics, acceptance_rate, link, input_format, output_format,
+                   constraints, judge_ready, judge_quality
             FROM problems
             WHERE id = $1
                 AND description IS NOT NULL

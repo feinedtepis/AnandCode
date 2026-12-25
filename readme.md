@@ -44,9 +44,10 @@ Execute the SQL files in the following order:
 psql -U postgres -d anandcode -f migrations/schema.sql
 psql -U postgres -d anandcode -f migrations/add_description.sql
 psql -U postgres -d anandcode -f migrations/add_testcases.sql
+psql -U postgres -d anandcode -f migrations/add_general_import.sql
 ```
 
-Alternatively, execute all three files in the same order using the pgAdmin Query Tool.
+Alternatively, execute all four files in the same order using the pgAdmin Query Tool.
 
 ### 4. Import company-wise problems
 
@@ -82,7 +83,7 @@ Import the problem descriptions into PostgreSQL:
 node import_description.js
 ```
 
-### 6. Import test cases
+### 6. Import the original five problems
 
 Keep your downloaded `solutions.jsonl` in the project root.
 
@@ -91,7 +92,7 @@ node import_testcases.js
 ```
 
 If you already have your database and problem descriptions from the original project,
-you only need to run `migrations/add_testcases.sql` (in pgAdmin or psql) and then
+run any missing migrations, including `migrations/add_general_import.sql` (in pgAdmin or psql), and then
 `node import_testcases.js`. There is no need to recreate the database.
 
 The first five supported problems are Two Sum, Add Two Numbers, Longest
@@ -101,11 +102,109 @@ constraints and checker type. The importer reads the dataset line by line,
 validates both the input and expected output, skips invalid cases and avoids
 inserting an existing input/output pair again.
 
-Other problems remain available for practice but have `judge_ready: false`
-until we add their formats and validation in `import_testcases.js`. The full
-100 MB dataset is not bundled; use your existing local copy.
+The full 100 MB dataset is not bundled; use your existing local copy.
 
-### 7. Start the server
+### 7. General importer for the remaining dataset
+
+If you are upgrading a working copy with the original five judged problems,
+run only the new migration `migrations/add_general_import.sql` before starting
+this version of the server. It preserves the existing rows and adds
+`judge_quality` to problems and `source` to test cases.
+
+Run the preparation script using the local dataset:
+
+```powershell
+python prepare_dataset.py
+```
+
+It reads `solutions.jsonl`, creates `prepared_testcases.jsonl` and writes a
+per-question audit to `judge_coverage.csv`. This uses Python's standard library
+only. It does not execute the downloaded C++, Python code or test assertions.
+It reads ordinary literal values, checks types/basic constraints, selects
+a supported checker, and formats the input and expected output. Where a
+problem description includes a parseable example, it prioritizes that example.
+Some mutation/peak/course questions have explicit answer rules.
+
+On the supplied dataset, 3,563 records were scanned. The five existing problems
+are preserved. The general preparation produced 2,628 additional questions
+and 247,714 prepared cases: 7,525 description-example/rule-checked cases and
+240,189 dataset-only cases. There were 12,138 malformed, type/constraint-invalid
+or conflicting cases filtered. A further 930 records require missing data or
+manual checker/format work. The audit lists reasons. Counts may change with
+another dataset version.
+
+**Recommended import (lower-risk, fewer cases):**
+
+```powershell
+node import_general_testcases.js --add-missing
+```
+
+This imports only parseable examples from the problem statement and cases
+with implemented answer checks. These are not an independent proof of all
+constraints, optimality, or complete test coverage. 2,580 additional problems
+in this dataset have at least one such case.
+
+**Optional broad import (more cases, lower confidence):**
+
+```powershell
+node import_general_testcases.js --add-missing --dataset-tests
+```
+
+This explicitly includes dataset-only candidates. They have passed format/type
+checks, not independent algorithmic verification. Some expected answers or
+constraints may still be wrong, and automatic checker selection may miss
+problem-specific alternate answers. Use this mode only for provisional local
+practice. The response includes `judgeQuality: "dataset_unverified"` when
+unverified tests are involved. It is not an official judge.
+
+The optional `--add-missing` flag adds prepared problems that do not exist in
+the company-wise database. It does not invent company relationships. A missing
+company reported by the original test script is expected for these new rows.
+Omit this flag to restrict importing to problems already in your database.
+If any of the original five are missing, use
+`node import_testcases.js --add-missing` after the migrations.
+
+Re-running the importer avoids duplicate inputs for general problems and
+does not replace already stored expected answers or the original five
+settings. Running the lower-risk mode after the broad mode will not delete
+existing dataset-only test cases or change their quality to checked.
+Use a separate database for the broad mode if you want to keep the original
+checked cases separate.
+
+### General question formats
+
+The original five problems keep exactly the same plain-text formats and checker
+settings. Other problems have automatically generated input and output format
+instructions in `GET /problems/:id`.
+
+- Scalars: one value per line (integers, booleans as 0/1, decimals).
+- Strings and characters: one whole line; use getline.
+- Numeric arrays: first line is the count; next line contains the elements.
+- Nested arrays: outer count, then each inner count and its elements.
+- String arrays: count, then one whole line per string.
+- Binary trees: number of level-order entries, then those entries separated by
+  spaces, with `null` for missing nodes. Linked lists use length + values.
+- Numeric scalar outputs: print the answer, with adequate decimal precision.
+- Most new array outputs: print a JSON array with brackets and commas
+  (quote strings); no C++ JSON library is required for simple numeric arrays.
+- Mutation problems: print the modified array or the kept prefix as instructed.
+- Full C++ programs are always required. No wrapper is generated.
+
+For a mixture of strings and numeric fields, read explicit lines using getline
+and parse numeric lines with istringstream, keeping empty lines. Reading a
+string via cin can lose spaces. For example, House Robber reads `4\n1 2 3 1\n`
+and prints `4`. Valid Parentheses reads the full string and prints true/false
+or 1/0. 3Sum prints a nested JSON array such as `[[-1,-1,2],[-1,0,1]]`.
+
+Checkers now include precise integer text comparison (BigInt), booleans,
+relative floating-point comparison, JSON arrays, unordered JSON arrays, tree
+serialization, mutation output checks, alternate peak indices and topological
+orders. General JSON arrays reject unsafe large integer values; use the
+ordinary integer checker for single 64-bit integer results. Advanced return
+values, missing C++ data, interactive problems and detected unresolved
+multiple-answer cases stay unready.
+
+### 8. Start the server
 
 ```bash
 node server.js
@@ -176,6 +275,18 @@ present in the original string and has the verified optimal length. Other
 custom problems must be implemented and verified before being enabled.
 
 ## Testing
+
+For the expanded checkers and full prepared file:
+
+```powershell
+node test-general.js prepared_testcases.jsonl
+```
+
+This verifies checker compatibility for all prepared output values and executes
+several complete example C++ programs. It does not prove dataset-provided
+answers are correct or exercise a real PostgreSQL connection. The existing
+local tests below are still available.
+
 
 Run the local checker and judge tests (no PostgreSQL required):
 

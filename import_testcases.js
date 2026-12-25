@@ -318,7 +318,8 @@ async function main() {
             ids.set(slug, problem.id);
         }
 
-        const file = process.argv[2] || './solutions.jsonl';
+        const file = process.argv.slice(2).find(arg => !arg.startsWith('--')) || './solutions.jsonl';
+        const addMissing = process.argv.includes('--add-missing');
         const lines = readline.createInterface({
             input: fs.createReadStream(file, { encoding: 'utf8' }),
             crlfDelay: Infinity
@@ -351,8 +352,24 @@ async function main() {
 
             const slug = row.task_id;
 
-            if (!Object.hasOwn(settings, slug) || !ids.has(slug) || !Array.isArray(row.input_output)) {
+            if (!Object.hasOwn(settings, slug) || !Array.isArray(row.input_output)) {
                 continue;
+            }
+
+            if (!ids.has(slug)) {
+                if (!addMissing) continue;
+
+                const result = await client.query(`
+                    INSERT INTO problems (title, difficulty, link, description)
+                    VALUES ($1, $2, $3, $4)
+                    RETURNING id
+                `, [
+                    row.title, row.difficulty || 'Unknown',
+                    'https://leetcode.com/problems/' + slug + '/',
+                    row.problem_description || ''
+                ]);
+
+                ids.set(slug, result.rows[0].id);
             }
 
             const id = ids.get(slug);
@@ -388,7 +405,7 @@ async function main() {
                 await client.query(`
                     UPDATE problems
                     SET input_format = $1, output_format = $2, constraints = $3,
-                        checker_type = $4, judge_ready = TRUE
+                        checker_type = $4, judge_ready = TRUE, judge_quality = 'rule_checked'
                     WHERE id = $5
                 `, [
                     config.inputFormat, config.outputFormat, config.constraints,
