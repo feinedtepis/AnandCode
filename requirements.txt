@@ -1,2 +1,2 @@
-// Python package needed only for downloading the external dataset.
+# Python package needed only for downloading the external dataset.
 datasets
