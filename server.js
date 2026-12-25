@@ -34,7 +34,7 @@ app.get('/problems', async (req, res) => {
         const search = req.query.search || '';
 
         const result = await pool.query(`
-            SELECT id, title, difficulty, topics, link, judge_ready
+            SELECT id, title, difficulty, topics, link, judge_ready, judge_quality
             FROM problems
             WHERE title ILIKE $1
             ORDER BY title
@@ -63,7 +63,7 @@ app.get('/problems/:id', async (req, res) => {
         const result = await pool.query(`
             SELECT id, title, difficulty, description,
                    topics, acceptance_rate, link, input_format, output_format,
-                   constraints, judge_ready
+                   constraints, judge_ready, judge_quality
             FROM problems
             WHERE id = $1
         `, [id]);

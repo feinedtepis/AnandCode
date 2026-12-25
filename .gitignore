@@ -6,3 +6,4 @@ dataset/
 __pycache__/
 *.jsonl
 .venv/
+judge_coverage.csv

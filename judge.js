@@ -66,7 +66,7 @@ async function judgeCode(problemId, code) {
     const pool = require('./db');
 
     const problem = await pool.query(`
-        SELECT checker_type, link
+        SELECT checker_type, link, judge_quality
         FROM problems
         WHERE id = $1 AND judge_ready = TRUE
     `, [problemId]);
@@ -85,7 +85,9 @@ async function judgeCode(problemId, code) {
     const settings = problem.rows[0];
     const slug = new URL(settings.link).pathname.split('/').filter(Boolean)[1];
 
-    return judgeTestCases(code, tests.rows, settings.checker_type, slug);
+    const result = await judgeTestCases(code, tests.rows, settings.checker_type, slug);
+    result.judgeQuality = settings.judge_quality;
+    return result;
 }
 
 module.exports = judgeCode;
