@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-=======
+
 # AnandCode
 
 A company-wise coding practice platform with a custom C++ execution engine, automated solution evaluation and a planned performance dashboard.
@@ -357,4 +356,4 @@ Avoid pushing unfinished changes directly to the main branch.
 
 - Ayush
 - Shashwat
->>>>>>> 33a6b25cede9e92de353cbb8e70c3e755eb5292f
+
