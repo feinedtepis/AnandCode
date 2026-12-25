@@ -5,15 +5,19 @@ const judgeCode = require('./judge');
 const pool = require('./db');
 
 const app = express();
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
-app.post('/execute', async (req, res)=>{
-    try{
-        const {code, input}=req.body;
-        if (typeof code !== 'string' || !code.trim()){
+
+// Execute code with custom input
+app.post('/execute', async (req, res) => {
+    try {
+        const { code, input } = req.body;
+
+        if (typeof code !== 'string' || !code.trim()) {
             return res.status(400).json({
-               error: "Source code is required"
-            })
+                error: "Source code is required"
+            });
         }
 
         if (input !== undefined && typeof input !== 'string') {
@@ -25,13 +29,16 @@ app.post('/execute', async (req, res)=>{
         const result = await executeCpp(code, input ?? '', 2000);
 
         res.json(result);
-    }catch (err) {
+
+    } catch (err) {
         console.error(err);
         res.status(500).json({
-            error:"Execution failed"
+            error: "Execution failed"
         });
     }
-})
+});
+
+// Retrieve companies and their problem counts
 app.get('/companies', async (req, res) => {
     try {
         const result = await pool.query(`
@@ -57,11 +64,12 @@ app.get('/companies', async (req, res) => {
         });
     }
 });
+
+// Search and filter problems
 app.get('/problems', async (req, res) => {
     try {
         const { search, company } = req.query;
 
-<<<<<<< HEAD
         const conditions = [
             'p.description IS NOT NULL',
             "TRIM(p.description) <> ''"
@@ -92,17 +100,11 @@ app.get('/problems', async (req, res) => {
         const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
         const query = `
-            SELECT p.id, p.title, p.difficulty, p.topics, p.link
+            SELECT p.id, p.title, p.difficulty,
+                   p.topics, p.link, p.judge_ready
             FROM problems p
             ${whereClause}
             ORDER BY p.title
-=======
-        const result = await pool.query(`
-            SELECT id, title, difficulty, topics, link, judge_ready
-            FROM problems
-            WHERE title ILIKE $1
-            ORDER BY title
->>>>>>> 5343a2bf29bd8dff3c5f24ff948f0bbdfb361d73
             LIMIT 20
         `;
 
@@ -117,6 +119,8 @@ app.get('/problems', async (req, res) => {
         });
     }
 });
+
+// Retrieve an individual problem
 app.get('/problems/:id', async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -129,7 +133,8 @@ app.get('/problems/:id', async (req, res) => {
 
         const result = await pool.query(`
             SELECT id, title, difficulty, description,
-                   topics, acceptance_rate, link, input_format, output_format,
+                   topics, acceptance_rate, link,
+                   input_format, output_format,
                    constraints, judge_ready
             FROM problems
             WHERE id = $1
@@ -152,6 +157,8 @@ app.get('/problems/:id', async (req, res) => {
         });
     }
 });
+
+// Submit code for automated judging
 app.post('/submit', async (req, res) => {
     try {
         const { problemId, code } = req.body;
@@ -166,6 +173,7 @@ app.post('/submit', async (req, res) => {
         }
 
         const result = await judgeCode(problemId, code);
+
         res.json(result);
 
     } catch (err) {
@@ -175,6 +183,7 @@ app.post('/submit', async (req, res) => {
         });
     }
 });
-app.listen(3000, '127.0.0.1', ()=>{
+
+app.listen(3000, '127.0.0.1', () => {
     console.log("Server running on port 3000");
 });
