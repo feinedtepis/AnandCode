@@ -1,6 +1,6 @@
 const pool = require('./db');
 
-async function test() {
+async function test_db() {
     try {
         // 1. Total number of companies
         let result = await pool.query(`
@@ -94,4 +94,4 @@ async function test() {
     }
 }
 
-test();
+test_db();
