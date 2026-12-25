@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS problems (
     difficulty VARCHAR(20) NOT NULL,
     link TEXT NOT NULL UNIQUE,
     acceptance_rate NUMERIC,
-    topics TEXT
+    topics TEXT,
+    description TEXT
 );
 
 CREATE TABLE IF NOT EXISTS problem_company (

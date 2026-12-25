@@ -6,7 +6,12 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test:executor": "node test-exec.js"
+    "test:executor": "node test-exec.js",
+    "test:db": "node test.js",
+    "import:descriptions": "node import_description.js",
+    "dataset:overlap": "node check_overlap.js",
+    "frontend:dev": "npm --prefix frontend run dev",
+    "frontend:build": "npm --prefix frontend run build"
   },
   "keywords": [],
   "author": "",

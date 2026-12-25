@@ -1,11 +1,11 @@
-// Shared SQL and response conversion for problem records.
+// Shared SQL for problems. Include the new description column from main.
 const { topicsArray } = require('./query');
 
-// Select a problem and gather all related companies into one JSON array.
 function problemSelect() {
     return `
         SELECT p.id, p.title, p.difficulty, p.link,
-               p.acceptance_rate AS "acceptanceRate", p.topics,
+               p.acceptance_rate AS "acceptanceRate",
+               p.topics, p.description,
                COALESCE(
                    json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name))
                        FILTER (WHERE c.id IS NOT NULL),
@@ -17,7 +17,7 @@ function problemSelect() {
     `;
 }
 
-// Change the comma-separated topics string into an array for API clients.
+// Convert comma-separated topics into an array before sending JSON to the client.
 function mapProblem(row) {
     return {
         ...row,

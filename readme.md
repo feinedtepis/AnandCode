@@ -1,17 +1,61 @@
 # AnandCode
 
-A company-wise coding practice backend with a PostgreSQL problem catalogue, CSV importer, and local C++ execution API.
+AnandCode is a company-wise coding practice project. It lets a learner search interview problems, read problem descriptions, browse questions by company or topic, and run a C++ program with custom input.
 
-## Tech stack
+The code is organized so students can follow the request flow from the browser to the API, database, and back.
 
-- Node.js (CommonJS)
-- PostgreSQL
-- Express.js
-- GCC/G++
+## Technologies
 
-## Prerequisites
+- **Node.js and Express** — backend HTTP API
+- **PostgreSQL** — problem, company, and relationship data
+- **React and Vite** — browser frontend
+- **GCC/G++** — compile and run C++ locally
+- **Python `datasets` package** — optional helper for downloading the descriptions dataset
 
-Install Node.js/npm, PostgreSQL, and GCC/G++. Ensure `g++` is available on `PATH`:
+## Folder map
+
+```text
+AnandCode/
+├── src/
+│   ├── app.js                       # Configure Express and register routes
+│   ├── server.js                    # Start the backend HTTP server
+│   ├── config/                      # PostgreSQL connection and shared constants
+│   ├── controllers/                 # Validate HTTP requests and send responses
+│   ├── middleware/                  # Async forwarding and common error responses
+│   ├── repositories/                # SQL queries sent to PostgreSQL
+│   ├── routes/                      # Map URLs to controller functions
+│   ├── services/                    # Connect controller work to repository/executor
+│   └── utils/                       # Shared query parsing and response formatting
+├── frontend/
+│   ├── src/
+│   │   ├── components/               # Code runner UI
+│   │   ├── services/api.js           # Browser fetch calls to backend
+│   │   ├── styles/                   # Responsive CSS
+│   │   ├── App.jsx                   # Main catalogue and detail screen
+│   │   └── main.jsx                  # React entry point
+│   ├── index.html
+│   └── vite.config.js                # Local API proxy to Express
+├── migrations/
+│   ├── schema.sql                    # Tables for a fresh database
+│   └── add_description.sql           # Add descriptions to an existing database
+├── dataset/                          # Local company CSV files (not committed)
+├── db.js                             # Compatibility export for older scripts
+├── executor.js                      # Compatibility export for older scripts
+├── import.js                        # Import company CSVs
+├── download_dataset.py              # Download descriptions data to JSONL
+├── inspect_dataset.py               # Inspect downloaded dataset fields
+├── check_overlap.js                 # Count links that match the dataset
+├── import_description.js            # Add matching descriptions to PostgreSQL
+├── test.js                           # Database summary/integrity queries
+├── test_db.js                        # Compatibility name for the old test script
+├── test-exec.js                      # C++ timeout test
+├── requirements.txt                  # Python dataset helper dependency
+└── .env                              # Your local database settings (never commit)
+```
+
+## Requirements
+
+Install Node.js/npm and PostgreSQL. To run C++ code, install GCC/G++ and make sure `g++` works in a terminal:
 
 ```powershell
 node --version
@@ -19,9 +63,17 @@ npm --version
 g++ --version
 ```
 
-## Setup
+Python is optional unless you want to download/inspect the descriptions dataset. On Windows, use the Python launcher if `python` is not available:
 
-### 1. Install dependencies
+```powershell
+py --version
+```
+
+## Install and configure
+
+### 1. Install backend dependencies
+
+Run at the repository root:
 
 ```powershell
 npm install
@@ -29,265 +81,183 @@ npm install
 
 ### 2. Configure PostgreSQL
 
-Create a PostgreSQL database (the example below uses `anandcode`). Create `.env` in the project root:
+Create a database named `anandcode` (or update `DB_NAME` to use another name). Create a root `.env` file with your own values:
 
 ```env
 DB_USER=postgres
-DB_PASSWORD=your_password
+DB_PASSWORD=your_local_password
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=anandcode
+PORT=3000
 ```
 
-Use your own local credentials. Do not commit or share `.env`.
+Never paste real credentials into source code, screenshots, issues, or Git commits. `.env` is ignored by Git.
 
-### 3. Create the database tables
+### 3. Create or update tables
 
-For a fresh database, apply `migrations/schema.sql`:
+For a brand-new database, run the complete schema:
 
 ```powershell
 psql -U postgres -h localhost -p 5432 -d anandcode -f migrations/schema.sql
 ```
 
-This creates `companies`, `problems`, and `problem_company`. Existing databases may need a separately prepared migration if their schema differs.
+For a database that already has the original tables, add the new `description` column without deleting existing rows:
 
-### 4. Prepare and import the dataset
+```powershell
+psql -U postgres -h localhost -p 5432 -d anandcode -f migrations/add_description.sql
+```
 
-The importer expects a `dataset` directory with one subdirectory per company. Each company directory should contain an `all.csv` or numbered `all.csv` file. This directory is git-ignored. Obtain and place the dataset there separately, and verify its licensing/redistribution terms.
+Use pgAdmin's Query Tool if `psql` is not on PATH. Select the `anandcode` database before running the SQL.
+
+### 4. Import company problem rows
+
+The importer expects a local `dataset/` directory with one folder per company and an `all.csv` (or numbered `all.csv`) file in each folder. If needed, obtain the company-wise dataset separately and place it in `dataset/`.
 
 ```powershell
 node import.js
 ```
 
-The importer upserts companies, problems, and company-problem relationships. It requires PostgreSQL, a valid `.env`, the schema, and CSV data to be present.
+It inserts/updates companies, problems, and company-to-problem links. It does not download the dataset itself.
 
-### 5. Check database contents
+### 5. (Optional) Download and import problem descriptions
+
+The helper reads the `tkeskin/leetcode-solutions` Hugging Face dataset and saves it as local `solutions.jsonl`. Review that dataset's license and terms before using or redistributing its contents.
+
+Install the Python package:
 
 ```powershell
-node test.js
+py -m pip install -r requirements.txt
 ```
 
-This runs read-only summary and integrity queries.
+Download and inspect:
 
-## Start the API
+```powershell
+py download_dataset.py
+py inspect_dataset.py
+```
+
+Check how many database problem links match complete dataset records:
+
+```powershell
+npm run dataset:overlap
+```
+
+Fill only database rows whose `description` is currently empty:
+
+```powershell
+npm run import:descriptions
+```
+
+`solutions.jsonl` is local and Git-ignored. If Python or the dataset is unavailable, the main problem catalogue and code runner can still be used; descriptions will show as not imported.
+
+### 6. Check database data
+
+```powershell
+npm run test:db
+```
+
+This runs summary and integrity queries. The old `node test_db.js` command remains supported.
+
+## Start the application
+
+Open two terminals at the project root.
+
+Terminal 1 — backend:
 
 ```powershell
 npm start
 ```
 
-The API listens on `http://127.0.0.1:3000`. Run `npm start` for normal startup or `npm run dev` for Node watch mode. The old `node server.js` command remains supported. All routes are intentionally unversioned (no `/v1` prefix). The database-backed routes require PostgreSQL and imported data. The code execution route requires local GCC/G++ but does not query PostgreSQL.
+Backend URL: `http://127.0.0.1:3000`
 
-## API endpoints
+Terminal 2 — frontend:
 
-### Health
-
-```http
-GET /health
+```powershell
+npm run frontend:dev
 ```
 
-Checks the API and PostgreSQL connection. Returns HTTP `503` if the database is unavailable.
+Frontend URL: `http://127.0.0.1:5173`
 
-### List, search, filter, sort, and paginate problems
+The Vite development server forwards API requests to the backend. The frontend uses real API responses; it does not have mock problem data. Keep both terminals running while using the site.
 
-```http
-GET /problems
+To make a production frontend bundle:
+
+```powershell
+npm run frontend:build
 ```
 
-Optional query parameters:
+The generated `frontend/dist/` directory is a build output, not the source code.
 
-| Parameter | Description | Example |
-|---|---|---|
-| `search` | Case-insensitive title substring | `?search=two%20sum` |
-| `company` | Case-insensitive company-name match | `?company=Google` |
-| `difficulty` | `EASY`, `MEDIUM`, or `HARD` (case-insensitive) | `?difficulty=EASY` |
-| `topic` | Exact topic match, case-insensitive | `?topic=Array` |
-| `sortBy` | `title`, `difficulty`, `acceptanceRate`, or `frequency` | `?sortBy=frequency` |
-| `order` | `asc` or `desc` | `?order=desc` |
-| `page` | 1-based page number; defaults to `1` | `?page=2` |
-| `limit` | Page size from 1 to 100; defaults to `20` | `?limit=10` |
+## How the project works
 
-Parameters can be combined:
+1. A learner uses the React page to set search/filter/sort options or select a problem.
+2. `frontend/src/services/api.js` sends a `fetch` request to the matching backend URL.
+3. Vite proxies that request to Express while developing locally.
+4. The route file selects the relevant controller. The controller validates input and calls a service.
+5. A repository builds parameterized SQL and gets records from PostgreSQL.
+6. Express returns JSON, and React updates the page with the result.
+7. For code execution, React sends source and custom input to `POST /execute`; the backend's C++ executor compiles and runs it with a timeout.
 
-```http
-GET /problems?search=two%20sum&company=Google&difficulty=EASY&topic=Array&sortBy=title&order=asc&page=1&limit=20
+## Backend API
+
+All paths are intentionally simple and unversioned.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Confirm backend and database connection |
+| `GET /problems` | Search/filter/sort/page through problems |
+| `GET /problems/:id` | Get one problem, including description and companies |
+| `GET /companies` | List companies; accepts `search`, `page`, and `limit` |
+| `GET /companies/:id` | Get one company and its problem count |
+| `GET /companies/:id/problems` | Browse a company's problems with filters |
+| `GET /topics` | Return distinct comma-separated topics |
+| `POST /execute` | Compile/run C++ code with custom input |
+
+Problem list query options include `search`, `company`, `difficulty`, `topic`, `sortBy`, `order`, `page`, and `limit`. For example:
+
+```text
+/problems?search=cache&difficulty=MEDIUM&topic=Hash%20Table&sortBy=title&order=asc&page=1&limit=20
 ```
 
-Response shape:
+Allowed general sort fields: `title`, `difficulty`, `acceptanceRate`, and `frequency`. Difficulty values: `EASY`, `MEDIUM`, `HARD`. Page size is at most 100.
+
+Example code execution request:
 
 ```json
 {
-  "data": [
-    {
-      "id": 42,
-      "title": "Two Sum",
-      "difficulty": "EASY",
-      "link": "https://example.com/problem",
-      "acceptanceRate": "49.2",
-      "topics": ["Array", "Hash Table"],
-      "companies": [{ "id": 1, "name": "Google" }]
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "totalItems": 1,
-    "totalPages": 1
-  }
-}
-```
-
-### Get one problem
-
-```http
-GET /problems/:id
-```
-
-Example: `GET /problems/42`. Returns `404` if the problem does not exist.
-
-### List companies
-
-```http
-GET /companies?search=goo&page=1&limit=20
-```
-
-`search`, `page`, and `limit` are optional. Results include each company's problem count.
-
-### Get one company
-
-```http
-GET /companies/:id
-```
-
-Example: `GET /companies/1`. Returns company details and problem count, or `404` if not found.
-
-### List a company's problems
-
-```http
-GET /companies/:id/problems?difficulty=MEDIUM&topic=Array&search=tree&sortBy=frequency&order=desc&page=1&limit=20
-```
-
-All query parameters are optional. `sortBy` supports `title`, `difficulty`, `acceptanceRate`, and `frequency`.
-
-### List topics
-
-```http
-GET /topics
-```
-
-Returns distinct topics parsed from the comma-separated `problems.topics` text column. Dataset topics are comma-separated (for example, `Hash Table, Linked List`), and topic matching trims whitespace and compares each topic as a whole value.
-
-### Run C++ with custom input
-
-```http
-POST /execute
-Content-Type: application/json
-```
-
-Request:
-
-```json
-{
-  "code": "#include <iostream>\\nint main(){ int x; std::cin >> x; std::cout << x * 2; }",
+  "code": "#include <iostream>\\nint main(){ int n; std::cin >> n; std::cout << n * 2; }",
   "input": "21"
 }
 ```
 
-`input` is optional and defaults to an empty string. A successful response includes `status: "SUCCESS"`, `stdout`, `stderr`, and `executionTimeMs`. This only runs custom input; it does not evaluate official test cases or produce an online-judge verdict.
+This executes custom input; it does not compare the output against official test cases or provide an online-judge verdict.
 
-## Error behavior
+## Testing
 
-Invalid query parameters/request bodies return HTTP `400`. Missing problem/company IDs return `404`. Database or unexpected server errors return a generic `500` response; database internals are logged server-side rather than returned to clients.
+- Backend JavaScript syntax: `node --check` on files under `src/`.
+- Database connectivity and reports: `npm run test:db` (requires configured PostgreSQL and imported data).
+- C++ timeout behavior: `npm run test:executor` (requires G++).
+- Frontend compilation: `npm run frontend:build`.
+- In the browser, test search, company/difficulty/topic filters, sorting, pagination, problem descriptions, and C++ custom input.
+- Health endpoint: `http://127.0.0.1:3000/health`.
 
-## Test the API in PowerShell
+## Security and limitations
 
-Start the server in one terminal:
+The C++ executor runs local child processes. A timeout and temporary working directory do not create a secure sandbox and do not enforce memory isolation. The API binds to `127.0.0.1`; do not expose it publicly or execute untrusted public submissions until proper isolation and resource restrictions are implemented.
 
-```powershell
-node server.js
-```
+Descriptions are optional and depend on a separate dataset import. External data licensing and accuracy must be reviewed by the project team.
 
-In a second terminal, try:
+## Git workflow
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:3000/health
-Invoke-RestMethod 'http://127.0.0.1:3000/problems?difficulty=EASY&sortBy=title&order=asc&page=1&limit=5'
-Invoke-RestMethod http://127.0.0.1:3000/companies
-Invoke-RestMethod http://127.0.0.1:3000/topics
-```
-
-Test code execution with:
+Work on the feature branch and push only to that branch:
 
 ```powershell
-$body = @{
-    code = @"
-#include <iostream>
-using namespace std;
-int main() {
-    int a, b;
-    cin >> a >> b;
-    cout << a + b;
-    return 0;
-}
-"@
-    input = "10 20"
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-  -Uri http://127.0.0.1:3000/execute `
-  -Method Post `
-  -Body $body `
-  -ContentType "application/json"
+git switch api-folder-restructure
+git status
+git add <files-you-reviewed>
+git commit -m "Integrate problem descriptions and add frontend"
+git push origin api-folder-restructure
 ```
 
-The included executor test intentionally runs an infinite loop and should time out:
-
-```powershell
-node test-exec.js
-```
-
-## Current files
-
-```text
-AnandCode/
-├── dataset/                 # Local, git-ignored CSV dataset
-├── migrations/
-│   └── schema.sql           # Initial PostgreSQL schema
-├── src/
-│   ├── app.js                # Express app setup and middleware registration
-│   ├── server.js             # HTTP server entry point
-│   ├── config/               # Database connection and shared constants
-│   ├── controllers/          # HTTP request validation and response handling
-│   ├── middleware/           # Async wrapper and centralized error handling
-│   ├── repositories/         # PostgreSQL queries
-│   ├── routes/               # Endpoint-to-controller mapping
-│   ├── services/             # Business logic and C++ executor
-│   └── utils/                # Shared query parsing and response mapping
-├── db.js                     # Legacy compatibility export for database pool
-├── executor.js               # Legacy compatibility export for C++ executor
-├── import.js                 # Import company CSV files into PostgreSQL
-├── server.js                 # Compatibility entry point (npm start preferred)
-├── test-exec.js              # Executor timeout test
-├── test.js                   # Database verification queries
-├── package.json
-├── package-lock.json
-└── readme.md
-```
-
-## Database tables
-
-| Table | Purpose |
-|---|---|
-| `companies` | Company names |
-| `problems` | Problem title, difficulty, link, acceptance rate, and topics |
-| `problem_company` | Many-to-many company/problem mapping and frequency |
-
-## Security warning
-
-The executor is suitable only for trusted local code. A timeout and temporary directory do **not** create a secure sandbox or enforce memory isolation. The API binds to loopback (`127.0.0.1`); do not expose it publicly or run untrusted code until strong process isolation and resource restrictions are implemented.
-
-## Development notes
-
-- Keep database credentials and local datasets out of Git.
-- For database changes, add a corresponding SQL migration under `migrations/` and update setup documentation.
-- Routes are currently unversioned by design. If a future breaking API change is needed, coordinate the route migration rather than silently changing response contracts.
-- Prefer feature branches and pull requests rather than pushing unfinished work directly to `main`.
+Do not commit `.env`, dataset files, or `node_modules`.
