@@ -1,4 +1,4 @@
-// Print a quick summary of the downloaded JSONL dataset before importing it.
+# Print a quick summary of the downloaded JSONL dataset before importing it.
 import json
 
 
