@@ -105,11 +105,7 @@ Modify these values according to your local PostgreSQL configuration.
 
 ### 6. Initialize the database
 
-For a fresh installation, execute `schema.sql` through pgAdmin or the PostgreSQL command-line client:
 
-```bash
-psql -U postgres -h localhost -p 5432 -d anandcode -f schema.sql
-```
 
 For older installations that do not have the `topics` column, execute the existing migration:
 
