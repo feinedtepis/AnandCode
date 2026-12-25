@@ -1,16 +1,23 @@
 const express = require('express');
 const executeCpp = require('./executor');
+const path = require('path');
 const judgeCode = require('./judge');
 const pool = require('./db');
-const app=express();
+
+const app = express();
+
 app.use(express.json());
-app.post('/execute', async (req, res)=>{
-    try{
-        const {code, input}=req.body;
-        if (typeof code !== 'string' || !code.trim()){
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Execute code with custom input
+app.post('/execute', async (req, res) => {
+    try {
+        const { code, input } = req.body;
+
+        if (typeof code !== 'string' || !code.trim()) {
             return res.status(400).json({
-               error: "Source code is required"
-            })
+                error: "Source code is required"
+            });
         }
 
         if (input !== undefined && typeof input !== 'string') {
@@ -22,26 +29,88 @@ app.post('/execute', async (req, res)=>{
         const result = await executeCpp(code, input ?? '', 2000);
 
         res.json(result);
-    }catch (err) {
+
+    } catch (err) {
         console.error(err);
         res.status(500).json({
-            error:"Execution failed"
+            error: "Execution failed"
         });
     }
-})
+});
+
+// Retrieve companies and their problem counts
+app.get('/companies', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT c.id, c.name,
+                   COUNT(DISTINCT p.id)::int AS question_count
+            FROM companies c
+            JOIN problem_company pc
+                ON c.id = pc.company_id
+            JOIN problems p
+                ON pc.problem_id = p.id
+            WHERE p.description IS NOT NULL
+                AND TRIM(p.description) <> ''
+            GROUP BY c.id, c.name
+            ORDER BY question_count DESC
+        `);
+
+        res.status(200).json(result.rows);
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            error: 'Failed to retrieve companies'
+        });
+    }
+});
+
+// Search and filter problems
 app.get('/problems', async (req, res) => {
     try {
-        const search = req.query.search || '';
+        const { search, company } = req.query;
 
-        const result = await pool.query(`
-            SELECT id, title, difficulty, topics, link, judge_ready, judge_quality
-            FROM problems
-            WHERE title ILIKE $1
-            ORDER BY title
+        const conditions = [
+            'p.description IS NOT NULL',
+            "TRIM(p.description) <> ''"
+        ];
+
+        const values = [];
+
+        if (search) {
+            values.push(`%${search}%`);
+            conditions.push(`p.title ILIKE $${values.length}`);
+        }
+
+        if (company) {
+            values.push(company);
+
+            conditions.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM problem_company pc
+                    JOIN companies c
+                        ON pc.company_id = c.id
+                    WHERE pc.problem_id = p.id
+                    AND c.name ILIKE $${values.length}
+                )
+            `);
+        }
+
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+
+        const query = `
+            SELECT p.id, p.title, p.difficulty,
+                   p.topics, p.link, p.judge_ready, p.judge_quality
+            FROM problems p
+            ${whereClause}
+            ORDER BY p.title
             LIMIT 20
-        `, [`%${search}%`]);
+        `;
 
-        res.json(result.rows);
+        const result = await pool.query(query, values);
+
+        res.status(200).json(result.rows);
 
     } catch (err) {
         console.error(err);
@@ -50,6 +119,8 @@ app.get('/problems', async (req, res) => {
         });
     }
 });
+
+// Retrieve an individual problem
 app.get('/problems/:id', async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -66,6 +137,8 @@ app.get('/problems/:id', async (req, res) => {
                    constraints, judge_ready, judge_quality
             FROM problems
             WHERE id = $1
+                AND description IS NOT NULL
+                AND TRIM(description) <> ''
         `, [id]);
 
         if (result.rows.length === 0) {
@@ -74,7 +147,7 @@ app.get('/problems/:id', async (req, res) => {
             });
         }
 
-        res.json(result.rows[0]);
+        res.status(200).json(result.rows[0]);
 
     } catch (err) {
         console.error(err);
@@ -83,6 +156,8 @@ app.get('/problems/:id', async (req, res) => {
         });
     }
 });
+
+// Submit code for automated judging
 app.post('/submit', async (req, res) => {
     try {
         const { problemId, code } = req.body;
@@ -97,6 +172,7 @@ app.post('/submit', async (req, res) => {
         }
 
         const result = await judgeCode(problemId, code);
+
         res.json(result);
 
     } catch (err) {
@@ -106,6 +182,7 @@ app.post('/submit', async (req, res) => {
         });
     }
 });
-app.listen(3000, '127.0.0.1', ()=>{
+
+app.listen(3000, '127.0.0.1', () => {
     console.log("Server running on port 3000");
 });

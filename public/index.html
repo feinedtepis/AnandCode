@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AnandCode</title>
+<style>
+    * {
+        box-sizing: border-box;
+    }
+    :root {
+        --primary: #059669;
+        --secondary: #0284c7;
+        --gradient: linear-gradient(120deg, #059669, #0284c7);
+        --text: #1e293b;
+        --muted: #64748b;
+        --border: #dce8e8;
+        --surface: #ffffff;
+    }
+    body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: var(--text);
+        background: linear-gradient(135deg, #ecfdf5, #eff6ff);
+    }
+    header {
+        height: 68px;
+        padding: 16px 30px;
+        background: var(--gradient);
+        color: white;
+        display: flex;
+        align-items: center;
+        box-shadow: 0 4px 20px #0369a122;
+    }
+    h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -1px;
+    }
+    h2 {
+        margin: 0 0 20px;
+        font-size: 17px;
+        font-weight: 650;
+        letter-spacing: -0.5px;
+    }
+    .layout {
+        display: flex;
+        height: calc(100vh - 68px);
+    }
+    .companies {
+        width: 25%;
+    }
+    .problems {
+        width: 75%;
+    }
+    .half {
+        width: 50%;
+    }
+    .panel {
+        padding: 26px;
+        overflow: auto;
+        min-width: 0;
+    }
+    .companies,
+    .description {
+        background: #ffffffcc;
+        border-right: 1px solid var(--border);
+    }
+    [hidden] {
+        display: none !important;
+    }
+    /* Buttons */
+    button {
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 16px;
+        background: white;
+        color: var(--text);
+        transition: background 0.2s, color 0.2s,
+                    box-shadow 0.2s;
+    }
+    button:hover {
+        background: #ecfdf5;
+        color: var(--primary);
+    }
+    button:focus-visible {
+        outline: 2px solid var(--secondary);
+        outline-offset: 3px;
+    }
+    /* Company sidebar */
+    .company {
+        display: block;
+        text-align: left;
+        width: 100%;
+        margin-bottom: 6px;
+        padding: 12px 16px;
+        border: none;
+        background: transparent;
+        color: #475569;
+        font-size: 12px;
+    }
+    .company:hover {
+        background: #e8f6f2;
+    }
+    .company.active {
+        background: var(--gradient);
+        color: white;
+        font-weight: 600;
+        box-shadow: 0 3px 10px #05966925;
+    }
+    /* Problem catalogue */
+    table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px #1e293b06;
+    }
+    th, td {
+        padding: 16px;
+        border-bottom: 1px solid #edf2f4;
+        text-align: left;
+        overflow-wrap: anywhere;
+        font-size: 10px;
+    }
+    th {
+        background: #eaf5f4;
+        color: #47716c;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 600;
+    }
+    th:first-child {
+        width: 40%;
+    }
+    tbody tr:nth-child(even) {
+        background: #f8fbfc;
+    }
+    tbody tr:hover {
+        background: #ecfdf5;
+    }
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+    .problem-link {
+        color: #0e7490;
+        background: none;
+        border: none;
+        padding: 0;
+        text-align: left;
+        font-weight: 600;
+    }
+    .problem-link:hover {
+        color: var(--primary);
+        text-decoration: underline;
+        background: none;
+    }
+    /* Problem description */
+    .back {
+        margin-bottom: 24px;
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 600;
+    }
+    #problemTitle {
+        font-size: 26px;
+    }
+    #difficulty {
+        display: inline-block;
+        padding: 5px 12px;
+        border-radius: 20px;
+        background: #d1fae5;
+        color: #047857;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    #description {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.85;
+        font-size: 12px;
+        color: #334155;
+    }
+    /* Code editor */
+    .judge {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background: linear-gradient(145deg, #f0fdfa, #eff6ff);
+    }
+    .judge h2 {
+        margin: 0 0 6px;
+    }
+    label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+    }
+    textarea, pre {
+        font: 14px/1.7 Consolas, monospace;
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: white;
+    }
+    textarea {
+        width: 100%;
+        resize: vertical;
+        outline: none;
+    }
+    textarea:focus {
+        border-color: #0d9488;
+        box-shadow: 0 0 0 3px #0d948815;
+    }
+    #code {
+        min-height: 250px;
+        flex: 1;
+        background: #122332;
+        color: #d1fae5;
+        border: 1px solid #284554;
+        caret-color: #34d399;
+        tab-size: 4;
+    }
+    #input {
+        min-height: 80px;
+    }
+    pre {
+        margin: 0;
+        min-height: 85px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: #334155;
+        background: #f8fafc;
+    }
+    /* Execution button */
+    .run {
+        align-self: flex-end;
+        padding: 12px 28px;
+        background: var(--gradient);
+        color: white;
+        border: none;
+        font-weight: 600;
+        box-shadow: 0 4px 12px #05966930;
+    }
+    .run:hover {
+        background: linear-gradient(120deg, #047857, #0369a1);
+        color: white;
+    }
+    .run:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+    .status {
+        color: var(--muted);
+        font-size: 14px;
+    }
+    .status:empty {
+        display: none !important;
+    }
+    .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .run:disabled { cursor: not-allowed; }
+    .search {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+    .search input {
+        min-width: 0;
+        flex: 1;
+        font: inherit;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+    }
+    .ready { color: #047857; font-weight: 600; }
+    .not-ready { color: var(--muted); }
+    .problem-details {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.65;
+    }
+    #output.accepted { color: #047857; border-color: #6ee7b7; }
+    #output.failed { color: #b91c1c; border-color: #fca5a5; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #b4d3d0;
+        border-radius: 10px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    /* Responsive layout */
+    @media (max-width: 700px) {
+        .layout {
+            flex-direction: column;
+            height: auto;
+        }
+        .companies, .problems, .half {
+            width: 100%;
+        }
+        .panel {
+            padding: 18px;
+        }
+        .companies {
+            max-height: 260px;
+        }
+        .half {
+            min-height: 250px;
+        }
+        th, td {
+            padding: 10px;
+            font-size: 12px;
+        }
+    }
+    #output {
+        flex-shrink: 0;
+        min-height: 100px;
+        max-height: 300px;
+        overflow: auto;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    #code, #input {
+        flex-shrink: 0;
+    }
+</style>
+</head>
+<body>
+    <header><h1>AnandCode</h1></header>
+    <!-- Screen 1: companies (25%) and problems (75%) -->
+    <div id="listView" class="layout">
+        <aside class="companies panel">
+            <h2>Companies</h2>
+            <div id="companyList"></div>
+            <p id="companyStatus" class="status"></p>
+        </aside>
+        <main class="problems panel">
+            <h2 id="listTitle">All problems</h2>
+            <form class="search" onsubmit="searchProblems(event)">
+                <input id="search" type="search" placeholder="Search problems" aria-label="Search problems">
+                <button type="submit">Search</button>
+            </form>
+            <p id="listStatus" class="status"></p>
+            <table>
+                <thead>
+                    <tr><th>Problem</th><th>Difficulty</th><th>Topics</th><th>Judging</th></tr>
+                </thead>
+                <tbody id="problemList"></tbody>
+            </table>
+        </main>
+    </div>
+    <!-- Screen 2: problem description (50%) and judge (50%) -->
+    <div id="problemView" class="layout" hidden>
+        <section class="half panel description">
+            <button class="back" onclick="showList()">← Back to problems</button>
+            <h2 id="problemTitle"></h2>
+            <p id="difficulty" class="status"></p>
+            <div id="description"></div>
+            <section id="inputDetails" hidden>
+                <h3>Input format</h3>
+                <div id="inputFormat" class="problem-details"></div>
+            </section>
+            <section id="outputDetails" hidden>
+                <h3>Output format</h3>
+                <div id="outputFormat" class="problem-details"></div>
+            </section>
+            <section id="constraintDetails" hidden>
+                <h3>Constraints</h3>
+                <div id="constraints" class="problem-details"></div>
+            </section>
+        </section>
+        <section class="half panel judge">
+            <h2>C++ judge</h2>
+            <label for="code">Source code</label>
+            <textarea id="code" spellcheck="false"></textarea>
+            <label for="input">Input (stdin)</label>
+            <textarea id="input" spellcheck="false" placeholder="Enter custom input"></textarea>
+            <div class="actions">
+                <button id="runButton" class="run" onclick="runCode()" disabled>Run code</button>
+                <button id="submitButton" class="run" onclick="submitCode()" disabled>Submit code</button>
+            </div>
+            <p id="judgeStatus" class="status"></p>
+            <label for="output">Execution result</label>
+            <pre id="output" aria-live="polite"></pre>
+        </section>
+    </div>
+    <script>
+        const $ = id => document.getElementById(id);
+        // GET /companies
+        async function loadCompanies() {
+            try {
+                const response = await fetch('/companies');
+                if (!response.ok) throw new Error('Could not load companies');
+                const companies = await response.json();
+                [{ name: 'All problems' }, ...companies].forEach((company, index) => {
+                    const button = document.createElement('button');
+                    button.className = 'company' + (index === 0 ? ' active' : '');
+                    button.textContent = index === 0
+                        ? company.name
+                        : company.name + ' (' + company.question_count + ')';
+                    button.onclick = () => {
+                        document.querySelector('.company.active')?.classList.remove('active');
+                        button.classList.add('active');
+                        $('search').value = '';
+                        loadProblems(index === 0 ? '' : company.name);
+                    };
+                    $('companyList').appendChild(button);
+                });
+            } catch (err) {
+                $('companyStatus').textContent = err.message;
+            }
+        }
+        let listRequest = 0;
+        let currentCompany = '';
+
+        function searchProblems(event) {
+            event.preventDefault();
+            loadProblems(currentCompany);
+        }
+        // GET /problems?company=Google
+        async function loadProblems(company = '') {
+            const request = ++listRequest;
+            currentCompany = company;
+            $('listTitle').textContent = company || 'All problems';
+            $('problemList').replaceChildren();
+            $('listStatus').textContent = 'Loading...';
+            try {
+                const params = new URLSearchParams({
+                    company,
+                    search: $('search').value.trim()
+                });
+                const response = await fetch('/problems?' + params);
+                if (!response.ok) throw new Error('Could not load problems');
+                const problems = await response.json();
+                if (request !== listRequest) return;
+                problems.forEach(problem => {
+                    const row = $('problemList').insertRow();
+                    const button = document.createElement('button');
+                    button.className = 'problem-link';
+                    button.textContent = problem.title;
+                    button.onclick = () => openProblem(problem.id);
+                    row.insertCell().appendChild(button);
+                    row.insertCell().textContent = problem.difficulty || '—';
+                    row.insertCell().textContent = problem.topics || '—';
+                    const readiness = row.insertCell();
+                    readiness.textContent = problem.judge_ready ? 'Ready' : 'Unavailable';
+                    readiness.className = problem.judge_ready ? 'ready' : 'not-ready';
+                });
+                $('listStatus').textContent = problems.length ? 'Showing ' + problems.length + ' problems (up to 20). Search to find more.' : 'No problems found.';
+            } catch (err) {
+                if (request === listRequest) $('listStatus').textContent = err.message;
+            }
+        }
+        let problemRequest = 0;
+        let currentProblemId = null;
+        let judgeReady = false;
+        let busy = false;
+
+        function updateButtons() {
+            $('runButton').disabled = busy || currentProblemId === null;
+            $('submitButton').disabled = busy || currentProblemId === null || !judgeReady;
+        }
+
+        function showDetail(sectionId, valueId, value) {
+            $(valueId).textContent = value || '';
+            $(sectionId).hidden = !value;
+        }
+        // GET /problems/:id
+        async function openProblem(id) {
+            const request = ++problemRequest;
+            currentProblemId = null;
+            judgeReady = false;
+            updateButtons();
+            $('judgeStatus').textContent = '';
+            showDetail('inputDetails', 'inputFormat', '');
+            showDetail('outputDetails', 'outputFormat', '');
+            showDetail('constraintDetails', 'constraints', '');
+            $('listView').hidden = true;
+            $('problemView').hidden = false;
+            $('problemTitle').textContent = 'Loading...';
+            $('difficulty').textContent = '';
+            $('description').textContent = '';
+            $('code').value = '#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}';
+            $('input').value = '';
+            $('output').textContent = '';
+            $('output').className = '';
+            try {
+                const response = await fetch('/problems/' + id);
+                if (!response.ok) throw new Error('Could not load problem');
+                const problem = await response.json();
+                if (request !== problemRequest) return;
+                $('problemTitle').textContent = problem.title;
+                $('difficulty').textContent = problem.difficulty || '';
+                $('description').textContent = problem.description || '';
+                showDetail('inputDetails', 'inputFormat', problem.input_format);
+                showDetail('outputDetails', 'outputFormat', problem.output_format);
+                showDetail('constraintDetails', 'constraints', problem.constraints);
+                currentProblemId = Number(problem.id);
+                judgeReady = problem.judge_ready === true;
+                $('judgeStatus').textContent = judgeReady
+                    ? 'Submit a complete C++ program using standard input and output.'
+                    : 'Automatic judging is not available for this problem yet. Custom runs are available.';
+                updateButtons();
+            } catch (err) {
+                if (request === problemRequest) $('problemTitle').textContent = err.message;
+            }
+        }
+        function showList() {
+            problemRequest++;
+            currentProblemId = null;
+            judgeReady = false;
+            updateButtons();
+            $('problemView').hidden = true;
+            $('listView').hidden = false;
+        }
+        // POST /execute
+        async function runCode() {
+            const request = problemRequest;
+            if (busy || currentProblemId === null) return;
+            busy = true;
+            updateButtons();
+            $('output').className = '';
+            $('output').textContent = 'Running...';
+            try {
+                const response = await fetch('/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code: $('code').value,
+                        input: $('input').value
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Execution failed');
+                if (request === problemRequest) {
+                    $('output').textContent = JSON.stringify(result, null, 2);
+                }
+            } catch (err) {
+                if (request === problemRequest) $('output').textContent = err.message;
+            } finally {
+                busy = false;
+                updateButtons();
+            }
+        }
+        // POST /submit
+        async function submitCode() {
+            if (busy || currentProblemId === null || !judgeReady) return;
+            const request = problemRequest;
+            busy = true;
+            updateButtons();
+            $('output').className = '';
+            $('output').textContent = 'Judging...';
+
+            try {
+                const response = await fetch('/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        problemId: currentProblemId,
+                        code: $('code').value
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Submission failed');
+                if (request !== problemRequest) return;
+
+                const lines = [result.status.replace(/_/g, ' ')];
+                if (typeof result.passed === 'number') {
+                    lines.push(result.passed + '/' + result.total + ' test cases passed');
+                }
+                if (result.error) {
+                    lines.push(String(result.error));
+                }
+                for (const test of result.results || []) {
+                    lines.push('Test case ' + test.testCase + ': ' + test.status.replace(/_/g, ' '));
+                }
+
+                $('output').textContent = lines.join('\n');
+                $('output').className = result.status === 'ACCEPTED' ? 'accepted' : 'failed';
+            } catch (err) {
+                if (request === problemRequest) {
+                    $('output').textContent = err.message;
+                    $('output').className = 'failed';
+                }
+            } finally {
+                busy = false;
+                updateButtons();
+            }
+        }
+        $('code').addEventListener('keydown', (event) => {
+            const editor = event.target;
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+
+            // Tab indentation
+            if (event.key === 'Tab') {
+                event.preventDefault();
+                editor.setRangeText('    ', start, end, 'end');
+            }
+
+            // Automatic indentation
+            if (event.key === 'Enter') {
+                event.preventDefault();
+
+                const beforeCursor = editor.value.slice(0, start);
+
+                const currentLine = beforeCursor.split('\n').pop();
+
+                let indent = currentLine.match(/^\s*/)[0];
+
+                if (currentLine.trimEnd().endsWith('{')) {
+                    indent += '    ';
+                }
+
+                editor.setRangeText('\n' + indent, start, end, 'end');
+            }
+        });
+
+        loadCompanies();
+        loadProblems();
+    </script>
+</body>
+</html>
