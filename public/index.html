@@ -286,6 +286,31 @@
     }
     .ready { color: #047857; font-weight: 600; }
     .not-ready { color: var(--muted); }
+    .unverified { color: #92400e; font-weight: 600; }
+    .format-box {
+        background: #f0fdfa;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 12px 0 20px;
+    }
+    .format-box h3 { font-size: 15px; margin: 0 0 8px; }
+    .format-box section + section { margin-top: 16px; }
+    .ready-filter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+    .ready-filter input { accent-color: var(--primary); }
+    #judgeStatus.unverified {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        padding: 10px 12px;
+        border-radius: 8px;
+    }
+    #judgeStatus { flex-shrink: 0; }
+    .actions { flex-shrink: 0; }
     .problem-details {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
@@ -293,7 +318,6 @@
     }
     #output.accepted { color: #047857; border-color: #6ee7b7; }
     #output.failed { color: #b91c1c; border-color: #fca5a5; }
-
     /* Scrollbar */
     ::-webkit-scrollbar {
         width: 7px;
@@ -337,7 +361,6 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
-
     #code, #input {
         flex-shrink: 0;
     }
@@ -358,6 +381,10 @@
                 <input id="search" type="search" placeholder="Search problems" aria-label="Search problems">
                 <button type="submit">Search</button>
             </form>
+            <label class="ready-filter">
+                <input type="checkbox" id="readyOnly" onchange="loadProblems(currentCompany)">
+                Judge-ready problems only
+            </label>
             <p id="listStatus" class="status"></p>
             <table>
                 <thead>
@@ -373,15 +400,17 @@
             <button class="back" onclick="showList()">← Back to problems</button>
             <h2 id="problemTitle"></h2>
             <p id="difficulty" class="status"></p>
+            <div id="formats" class="format-box" hidden>
+                <section id="inputDetails" hidden>
+                    <h3>Input format</h3>
+                    <div id="inputFormat" class="problem-details"></div>
+                </section>
+                <section id="outputDetails" hidden>
+                    <h3>Output format</h3>
+                    <div id="outputFormat" class="problem-details"></div>
+                </section>
+            </div>
             <div id="description"></div>
-            <section id="inputDetails" hidden>
-                <h3>Input format</h3>
-                <div id="inputFormat" class="problem-details"></div>
-            </section>
-            <section id="outputDetails" hidden>
-                <h3>Output format</h3>
-                <div id="outputFormat" class="problem-details"></div>
-            </section>
             <section id="constraintDetails" hidden>
                 <h3>Constraints</h3>
                 <div id="constraints" class="problem-details"></div>
@@ -430,7 +459,6 @@
         }
         let listRequest = 0;
         let currentCompany = '';
-
         function searchProblems(event) {
             event.preventDefault();
             loadProblems(currentCompany);
@@ -447,10 +475,18 @@
                     company,
                     search: $('search').value.trim()
                 });
+                if ($('readyOnly').checked) params.set('ready', 'true');
                 const response = await fetch('/problems?' + params);
                 if (!response.ok) throw new Error('Could not load problems');
-                const problems = await response.json();
+                let problems = await response.json();
                 if (request !== listRequest) return;
+
+                // The server should filter before LIMIT 20. This also keeps
+                // unavailable problems hidden if an older server is used.
+                if ($('readyOnly').checked) {
+                    problems = problems.filter(problem => problem.judge_ready === true);
+                }
+
                 problems.forEach(problem => {
                     const row = $('problemList').insertRow();
                     const button = document.createElement('button');
@@ -461,10 +497,20 @@
                     row.insertCell().textContent = problem.difficulty || '—';
                     row.insertCell().textContent = problem.topics || '—';
                     const readiness = row.insertCell();
-                    readiness.textContent = problem.judge_ready ? 'Ready' : 'Unavailable';
-                    readiness.className = problem.judge_ready ? 'ready' : 'not-ready';
+                    if (!problem.judge_ready) {
+                        readiness.textContent = 'Unavailable';
+                        readiness.className = 'not-ready';
+                    } else if (problem.judge_quality === 'dataset_unverified') {
+                        readiness.textContent = 'Ready · Unverified';
+                        readiness.className = 'unverified';
+                    } else {
+                        readiness.textContent = 'Ready';
+                        readiness.className = 'ready';
+                    }
                 });
-                $('listStatus').textContent = problems.length ? 'Showing ' + problems.length + ' problems (up to 20). Search to find more.' : 'No problems found.';
+                $('listStatus').textContent = problems.length
+                    ? 'Showing ' + problems.length + ' problems (up to 20). Search to find more.'
+                    : 'No matching problems found. Try another search or change the filter.';
             } catch (err) {
                 if (request === listRequest) $('listStatus').textContent = err.message;
             }
@@ -473,12 +519,10 @@
         let currentProblemId = null;
         let judgeReady = false;
         let busy = false;
-
         function updateButtons() {
             $('runButton').disabled = busy || currentProblemId === null;
             $('submitButton').disabled = busy || currentProblemId === null || !judgeReady;
         }
-
         function showDetail(sectionId, valueId, value) {
             $(valueId).textContent = value || '';
             $(sectionId).hidden = !value;
@@ -490,6 +534,8 @@
             judgeReady = false;
             updateButtons();
             $('judgeStatus').textContent = '';
+            $('judgeStatus').className = 'status';
+            $('formats').hidden = true;
             showDetail('inputDetails', 'inputFormat', '');
             showDetail('outputDetails', 'outputFormat', '');
             showDetail('constraintDetails', 'constraints', '');
@@ -512,12 +558,18 @@
                 $('description').textContent = problem.description || '';
                 showDetail('inputDetails', 'inputFormat', problem.input_format);
                 showDetail('outputDetails', 'outputFormat', problem.output_format);
+                $('formats').hidden = !problem.input_format && !problem.output_format;
                 showDetail('constraintDetails', 'constraints', problem.constraints);
                 currentProblemId = Number(problem.id);
                 judgeReady = problem.judge_ready === true;
-                $('judgeStatus').textContent = judgeReady
-                    ? 'Submit a complete C++ program using standard input and output.'
-                    : 'Automatic judging is not available for this problem yet. Custom runs are available.';
+                if (!judgeReady) {
+                    $('judgeStatus').textContent = 'Automatic judging is unavailable. You can still run custom input.';
+                } else if (problem.judge_quality === 'dataset_unverified') {
+                    $('judgeStatus').textContent = 'Provisional judge: some expected answers are unverified. Submit a complete C++ program.';
+                    $('judgeStatus').classList.add('unverified');
+                } else {
+                    $('judgeStatus').textContent = 'Submit a complete C++ program using the input and output formats shown.';
+                }
                 updateButtons();
             } catch (err) {
                 if (request === problemRequest) $('problemTitle').textContent = err.message;
@@ -551,7 +603,18 @@
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'Execution failed');
                 if (request === problemRequest) {
-                    $('output').textContent = JSON.stringify(result, null, 2);
+                    const lines = [String(result.status || 'Execution finished').replace(/_/g, ' ')];
+                    if (typeof result.executionTime === 'number') {
+                        lines.push('Execution time: ' + result.executionTime.toFixed(2) + ' ms');
+                    }
+                    if (result.stdout !== undefined) {
+                        lines.push('', 'Output:', result.stdout || '(no output)');
+                    }
+                    if (result.stderr) lines.push('', 'stderr:', result.stderr);
+                    if (result.error) lines.push('', String(result.error));
+                    $('output').textContent = lines.join('\n');
+                    $('output').className = result.status === 'SUCCESS' ? 'accepted' : 'failed';
+                    $('output').scrollTop = 0;
                 }
             } catch (err) {
                 if (request === problemRequest) $('output').textContent = err.message;
@@ -568,7 +631,6 @@
             updateButtons();
             $('output').className = '';
             $('output').textContent = 'Judging...';
-
             try {
                 const response = await fetch('/submit', {
                     method: 'POST',
@@ -581,8 +643,10 @@
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'Submission failed');
                 if (request !== problemRequest) return;
-
-                const lines = [result.status.replace(/_/g, ' ')];
+                const lines = [String(result.status || 'Submission finished').replace(/_/g, ' ')];
+                if (result.judgeQuality === 'dataset_unverified') {
+                    lines.push('Provisional verdict: some expected answers are unverified.');
+                }
                 if (typeof result.passed === 'number') {
                     lines.push(result.passed + '/' + result.total + ' test cases passed');
                 }
@@ -592,9 +656,9 @@
                 for (const test of result.results || []) {
                     lines.push('Test case ' + test.testCase + ': ' + test.status.replace(/_/g, ' '));
                 }
-
                 $('output').textContent = lines.join('\n');
                 $('output').className = result.status === 'ACCEPTED' ? 'accepted' : 'failed';
+                $('output').scrollTop = 0;
             } catch (err) {
                 if (request === problemRequest) {
                     $('output').textContent = err.message;
@@ -609,31 +673,32 @@
             const editor = event.target;
             const start = editor.selectionStart;
             const end = editor.selectionEnd;
-
             // Tab indentation
-            if (event.key === 'Tab') {
+            if (event.key === 'Tab' && !event.shiftKey) {
                 event.preventDefault();
                 editor.setRangeText('    ', start, end, 'end');
             }
-
             // Automatic indentation
             if (event.key === 'Enter') {
                 event.preventDefault();
-
                 const beforeCursor = editor.value.slice(0, start);
-
                 const currentLine = beforeCursor.split('\n').pop();
-
                 let indent = currentLine.match(/^\s*/)[0];
-
                 if (currentLine.trimEnd().endsWith('{')) {
                     indent += '    ';
                 }
-
                 editor.setRangeText('\n' + indent, start, end, 'end');
             }
+            if (event.key === 'Backspace' && start === end) {
+                const beforeCursor = editor.value.slice(0, start);
+                const currentLine = beforeCursor.split('\n').pop();
+                if (currentLine.match(/^ +$/)) {
+                    event.preventDefault();
+                    const spaces = currentLine.length % 4 || 4;
+                    editor.setRangeText('', start - spaces, end, 'end');
+                }
+            }
         });
-
         loadCompanies();
         loadProblems();
     </script>

@@ -96,7 +96,9 @@ app.get('/problems', async (req, res) => {
                 )
             `);
         }
-
+        if (req.query.ready === 'true') {
+            conditions.push('p.judge_ready = TRUE');
+        }
         const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
         const query = `
