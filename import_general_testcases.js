@@ -85,7 +85,7 @@ async function main() {
                         VALUES ($1, $2, $3, $4)
                         RETURNING id
                     `, [
-                        row.title, row.difficulty,
+                        row.title, row.difficulty.toUpperCase(),
                         'https://leetcode.com/problems/' + row.task_id + '/',
                         row.description
                     ]);
