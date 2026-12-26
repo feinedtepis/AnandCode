@@ -34,13 +34,13 @@
     }
     h1 {
         margin: 0;
-        font-size: 22px;
+        font-size: 15px;
         font-weight: 700;
         letter-spacing: -1px;
     }
     h2 {
         margin: 0 0 20px;
-        font-size: 17px;
+        font-size: 12px;
         font-weight: 650;
         letter-spacing: -0.5px;
     }
@@ -100,7 +100,7 @@
         border: none;
         background: transparent;
         color: #475569;
-        font-size: 12px;
+        font-size: 11px;
     }
     .company:hover {
         background: #e8f6f2;
@@ -166,7 +166,7 @@
     .back {
         margin-bottom: 24px;
         color: var(--primary);
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 600;
     }
     #problemTitle {
@@ -174,11 +174,11 @@
     }
     #difficulty {
         display: inline-block;
-        padding: 5px 12px;
+        padding: 3px 8px;
         border-radius: 20px;
         background: #d1fae5;
         color: #047857;
-        font-size: 12px;
+        font-size: 10px;
         font-weight: 600;
     }
     #description {
@@ -259,7 +259,7 @@
     }
     .status {
         color: var(--muted);
-        font-size: 14px;
+        font-size: 11px;
     }
     .status:empty {
         display: none !important;
@@ -350,7 +350,7 @@
         }
         th, td {
             padding: 10px;
-            font-size: 12px;
+            font-size: 10px;
         }
     }
     #output {
@@ -364,6 +364,10 @@
     #code, #input {
         flex-shrink: 0;
     }
+    th:nth-child(1) { width: 40%; }
+    th:nth-child(2) { width: 12%; }
+    th:nth-child(3) { width: 33%; }
+    th:nth-child(4) { width: 15%; }
 </style>
 </head>
 <body>
@@ -508,9 +512,7 @@
                         readiness.className = 'ready';
                     }
                 });
-                $('listStatus').textContent = problems.length
-                    ? 'Showing ' + problems.length + ' problems (up to 20). Search to find more.'
-                    : 'No matching problems found. Try another search or change the filter.';
+                
             } catch (err) {
                 if (request === listRequest) $('listStatus').textContent = err.message;
             }
